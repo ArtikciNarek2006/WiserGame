@@ -2,7 +2,6 @@ package com.example.wiserwebsbcontrol;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.graphics.Color;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -10,6 +9,7 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.content.res.AppCompatResources;
 
@@ -18,7 +18,6 @@ import com.android.volley.RequestQueue;
 import com.android.volley.Response;
 import com.android.volley.VolleyError;
 import com.android.volley.toolbox.JsonArrayRequest;
-import com.android.volley.toolbox.JsonObjectRequest;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -89,7 +88,7 @@ public class CategoryControl {
         name_tv.setLayoutParams(lp_wc_wc);
         name_tv.setTextSize(row_fontSize);
         name_tv.setTextColor(row_text_color);
-        name_tv.setText("No Category Name");
+        name_tv.setText(R.string.name_tv);
 
         minus_btn = new Button(ctx);
         minus_btn.setLayoutParams(btn_lp_wc_wc);
@@ -99,10 +98,10 @@ public class CategoryControl {
         minus_btn.setBackgroundTintList(ColorStateList.valueOf(ctx.getColor(R.color.minus_btn)));
 
         score_tv = new TextView(ctx);
-        name_tv.setLayoutParams(lp_wc_wc);
-        name_tv.setTextSize(row_fontSize);
-        name_tv.setTextColor(row_text_color);
-        name_tv.setText("-1");
+        score_tv.setLayoutParams(lp_wc_wc);
+        score_tv.setTextSize(row_fontSize);
+        score_tv.setTextColor(row_text_color);
+        score_tv.setText("-1");
 
         plus_btn = new Button(ctx);
         plus_btn.setLayoutParams(btn_lp_wc_wc);
@@ -168,7 +167,9 @@ public class CategoryControl {
         queue.add(jsonArrayRequest);
     }
 
-    public static void getFromServer(String url, RequestQueue queue, Context ctx, LinearLayout parent_view){
+    public static Request<JSONArray> getFromServer(String url, RequestQueue queue, Context ctx,
+                                                      LinearLayout parentView,
+                                                      Response.Listener<CategoryControl[]> onLoaded) {
         JsonArrayRequest jsonArrayRequest = new JsonArrayRequest(Request.Method.GET,
                 url,
                 null,
@@ -182,10 +183,12 @@ public class CategoryControl {
                                 int id = cat_json.getInt("id");
                                 String name = cat_json.getString("name");
                                 int score = cat_json.getInt("score");
-                                categoryControls[i] = new CategoryControl(id, name, score, ctx, parent_view);
+                                categoryControls[i] = new CategoryControl(id, name, score, ctx, parentView);
                             }
-                            ((MainActivity) ctx).ccs = categoryControls;
+                            onLoaded.onResponse(categoryControls);
                         } catch (JSONException e) {
+                            parentView.removeAllViews();
+                            Toast.makeText(ctx, R.string.invalid_scoreboard_response, Toast.LENGTH_LONG).show();
                             Log.e("my_scoreboard_req_array_parse", e.toString());
                         }
                     }
@@ -193,10 +196,11 @@ public class CategoryControl {
                 new Response.ErrorListener() {
                     @Override
                     public void onErrorResponse(VolleyError error) {
+                        Toast.makeText(ctx, R.string.scoreboard_unavailable, Toast.LENGTH_LONG).show();
                         Log.e("my_scoreboard_req", error.toString());
                     }
                 });
 
-        queue.add(jsonArrayRequest);
+        return queue.add(jsonArrayRequest);
     }
 }

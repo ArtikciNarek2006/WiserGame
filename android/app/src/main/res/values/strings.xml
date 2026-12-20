@@ -1,5 +1,11 @@
 <resources>
     <string name="app_name">WiserWebSBControl</string>
+    <string name="refresh">Refresh</string>
+    <string name="post">Post</string>
     <string name="plus_symb">+</string>
     <string name="minus_symb">-</string>
+    <string name="name_tv">No Category Name</string>
+    <string name="refresh_before_posting">Refresh the scoreboard at this address before posting.</string>
+    <string name="scoreboard_unavailable">Could not load the scoreboard. Check the server address and try Refresh again.</string>
+    <string name="invalid_scoreboard_response">The server returned invalid scoreboard data.</string>
 </resources>
