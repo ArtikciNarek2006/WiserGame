@@ -17,9 +17,11 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open [the quiz](http://localhost:8080/WiserWeb/). The build packages the app as `WiserWeb.war` using Java 17 and Tomcat 9. MySQL 8.4 loads the schema and sample questions automatically the first time it creates its data volume. The volume keeps database edits across restarts. Scores live in the running web app and reset when it restarts.
+Open [the quiz](http://localhost:8080/WiserWeb/). The Dockerfile selects Tomcat 9 and Java 17. Compose mounts `server/` read-only and builds `WiserWeb.war` when the app container starts. After editing the app, run `docker compose restart app` to pick up the changes.
 
-The compile stage gets `servlet-api.jar` from its Tomcat installation. The runtime image uses the same Tomcat release and supplies the Servlet API to the deployed WAR. [Tomcat class loading](https://tomcat.apache.org/tomcat-9.0-doc/class-loader-howto.html)
+The build uses `servlet-api.jar` from the running Tomcat image. Tomcat supplies the same API to the deployed WAR. [Tomcat class loading](https://tomcat.apache.org/tomcat-9.0-doc/class-loader-howto.html)
+
+Compose mounts `db/` into the official MySQL 8.4 image's initialization directory. MySQL loads the schema and sample questions the first time it creates its data volume. The volume keeps database edits across restarts. Scores live in the running web app and reset when it restarts. [MySQL image initialization](https://hub.docker.com/_/mysql)
 
 | Key | Presenter action |
 | --- | --- |
@@ -54,9 +56,22 @@ docker compose --profile admin up --build
 
 Open [Adminer](http://127.0.0.1:8081/) on the presentation computer. Select **MySQL**, enter `db` as the server, and use `MYSQL_USER`, `MYSQL_PASSWORD`, and `MYSQL_DATABASE` from `.env`. Adminer opens on localhost. The database is reached on the Compose network.
 
-Edit `category`, `question`, and `answer` to customize the quiz. Reload the presentation after editing questions or answers. Restart the `app` service after changing the set of teams so it can reload the scoreboard categories. If you add media, put files in `server/res/`, use paths relative to that directory in the relevant `media_file` column, and rebuild the app.
+Edit `category`, `question`, and `answer` to customize the quiz. Reload the presentation after editing questions or answers. Restart the `app` service after changing the set of teams so it can reload the scoreboard categories. If you add media, put files in `server/res/`, use paths relative to that directory in the relevant `media_file` column, and restart the app service.
 
 Changing the SQL files affects new database volumes. Use Adminer or apply a migration for a volume with data you want to keep.
+
+## Run the local classroom archive
+
+The optional `compose.classroom.yaml` overlay expects the original media in `local-data/v5/original/res/` and a MySQL-compatible classroom dump in `local-data/v5/init/`. The checkout ignores `local-data/` so the classroom data can be reviewed before publication. The overlay uses a separate database volume.
+
+Start the archived quiz alongside the demo with:
+
+```sh
+WISER_PORT=8180 ADMINER_PORT=8181 docker compose -p wisergame-classroom \
+  -f compose.yaml -f compose.classroom.yaml --profile admin up --build --wait
+```
+
+Open [the archived quiz](http://127.0.0.1:8180/WiserWeb/) or [its Adminer page](http://127.0.0.1:8181/).
 
 ## Project history
 

@@ -1,6 +1,16 @@
 services:
   app:
     build: ./server
+    working_dir: /workspace
+    volumes:
+      - ./server:/workspace:ro
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        sh build-war.sh "$$CATALINA_HOME/lib/servlet-api.jar" "$$CATALINA_HOME/webapps/WiserWeb.war"
+        rm -rf -- "$$CATALINA_HOME/webapps/WiserWeb"
+        exec catalina.sh run
     environment:
       WISER_DB_URL: jdbc:mysql://db:3306/${MYSQL_DATABASE:?Set MYSQL_DATABASE in .env}
       WISER_DB_USER: ${MYSQL_USER:?Set MYSQL_USER in .env}
@@ -20,8 +30,7 @@ services:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
     volumes:
       - mysql-data:/var/lib/mysql
-      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ./db/sample-data.sql:/docker-entrypoint-initdb.d/02-sample-data.sql:ro
+      - ./db:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
         - CMD-SHELL

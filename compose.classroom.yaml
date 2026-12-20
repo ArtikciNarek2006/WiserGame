@@ -1,0 +1,24 @@
+services:
+  app:
+    environment:
+      WISER_MEDIA_DIR: /classroom-media
+    volumes:
+      - type: bind
+        source: ./local-data/v5/original/res
+        target: /classroom-media
+        read_only: true
+        bind:
+          create_host_path: false
+
+  db:
+    volumes:
+      - classroom-data:/var/lib/mysql
+      - type: bind
+        source: ./local-data/v5/init
+        target: /docker-entrypoint-initdb.d
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  classroom-data:
