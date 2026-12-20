@@ -22,7 +22,7 @@ window.onload = () => {
 
 window.addEventListener("keyup", (e) => {
     // console.log(e);
-    if (e.code == "NumpadAdd") {
+    if (e.code == "NumpadAdd" || e.code == "KeyC") {
         if(SCOREBOARD.is_shown())
             SCOREBOARD.hide();
         else
