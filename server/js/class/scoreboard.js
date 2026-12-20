@@ -13,7 +13,7 @@ class Scoreboard {
     }
 
     getMinMaxScore() {
-        if (this.rated_categories) {
+        if (this.rated_categories.length) {
             var max = this.rated_categories[0].score, min = this.rated_categories[0].score;
             for (let i = 1, max_i = this.rated_categories.length; i < max_i; i++) {
                 if (this.rated_categories[i].score > max)
@@ -28,13 +28,15 @@ class Scoreboard {
     }
 
     create_sort_css() {
+        this.sort_css_dom.textContent = "";
+        if (!this.rated_categories.length) return;
+
         const h_max = 120;
         var [min_score, max_score] = this.getMinMaxScore(), dif = max_score - min_score;
         var h_step = h_max / dif;
         // (num - min_score) / dif * h_max;
 
 
-        this.sort_css_dom.innerHTML = "";
         var css = "";
         css += `#scoreboard { `
         css += `    --rated-category-height: calc(var(--scoreboard-height) / ${this.rated_categories.length + 1});`
@@ -62,7 +64,7 @@ class Scoreboard {
 
             var name_p = document.createElement("p");
             name_p.classList.add("name");
-            name_p.innerHTML = this.rated_categories[i].name;
+            name_p.textContent = this.rated_categories[i].name;
             cat_div.appendChild(name_p);
 
             var score_p = document.createElement("p");
@@ -78,7 +80,7 @@ class Scoreboard {
             var name_p = cat_div.getElementsByClassName("name")[0];
             var score_p = cat_div.getElementsByClassName("score")[0];
 
-            name_p.innerHTML = this.rated_categories[i].name;
+            name_p.textContent = this.rated_categories[i].name;
             score_p.innerHTML = this.rated_categories[i].score;
             var regexp = /(order_\d+)/g;
             cat_div.className = cat_div.classList.toString().replace(regexp, "");

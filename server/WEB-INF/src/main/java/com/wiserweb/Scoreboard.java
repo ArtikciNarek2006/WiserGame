@@ -12,71 +12,50 @@ import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.sql.Connection;
+import java.sql.SQLException;
 import java.sql.Statement;
-
-/*
-* /scoreboard                               - return scoreboard json;
-* /scoreboard?category_id=2&new_value=6     - set score of category with id 2 to 6;
-* */
-
 
 @WebServlet("/scoreboard")
 public class Scoreboard extends HttpServlet {
-
-    public CategoryRated[] categories;
+    private CategoryRated[] categories;
 
     @Override
     public void init(ServletConfig config) throws ServletException {
         super.init(config);
-        try {
-            Connection con = DatabaseConnection.initializeDatabase();
-            Statement stmt = con.createStatement();
-            categories = CategoryRated.getAllFromDB(stmt);
-            stmt.close();
-
-            con.close();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
-
-    public void printScoreboard(HttpServletRequest req, HttpServletResponse resp, PrintWriter pw) {
-        pw.print(JSON.stringifyArray(categories));
-    }
-
-    public void updateScore(HttpServletRequest req, HttpServletResponse resp, PrintWriter pw) {
-        // resp is array [status, log_error];
-        String category_id = req.getParameter("category_id");
-        String new_score = req.getParameter("new_score");
-
-        if (new_score == null || new_score.isEmpty()) {
-            pw.print("[\"error\", \"Invalid new_score\"]");
-            System.out.println("Error LOG: SCOREBOARD: doGet: invalid new_score value");
-        } else {
-            for (CategoryRated category : categories) {
-                if (category.id == Integer.parseInt(category_id)) {
-                    category.setScore(Integer.parseInt(new_score));
-                    break;
-                }
-            }
-            pw.print("[\"success\"]");
+        try (Connection connection = DatabaseConnection.initializeDatabase();
+             Statement statement = connection.createStatement()) {
+            categories = CategoryRated.getAllFromDB(statement);
+        } catch (SQLException e) {
+            throw new ServletException("Could not load scoreboard categories", e);
         }
     }
 
     @Override
-    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         resp.setContentType("application/json");
         resp.setCharacterEncoding("UTF-8");
-        String category_id = req.getParameter("category_id");
-        PrintWriter pw = resp.getWriter();
-        if (category_id == null || category_id.isEmpty())
-            printScoreboard(req, resp, pw);
-        else
-            updateScore(req, resp, pw);
-    }
+        resp.setHeader("Cache-Control", "no-store");
+        PrintWriter writer = resp.getWriter();
 
-    @Override
-    public void destroy() {
-        super.destroy();
+        String categoryId = req.getParameter("category_id");
+        if (categoryId == null || categoryId.isEmpty()) {
+            writer.print(JSON.stringifyArray(categories));
+            return;
+        }
+
+        try {
+            int id = Integer.parseInt(categoryId);
+            int score = Integer.parseInt(req.getParameter("new_score"));
+            for (CategoryRated category : categories) {
+                if (category.id == id) {
+                    category.setScore(score);
+                    writer.print("[\"success\"]");
+                    return;
+                }
+            }
+            writer.print("[\"error\", \"Unknown category\"]");
+        } catch (NumberFormatException e) {
+            writer.print("[\"error\", \"Expected an integer category_id and new_score\"]");
+        }
     }
 }

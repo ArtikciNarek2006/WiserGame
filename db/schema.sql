@@ -1,0 +1,24 @@
+CREATE TABLE category (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(50) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE answer (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    text TEXT NOT NULL,
+    media_type ENUM('AUDIO', 'VIDEO', 'IMG') DEFAULT NULL,
+    media_file VARCHAR(255) DEFAULT NULL,
+    audio_volume INT NOT NULL DEFAULT 100
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE question (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    text TEXT NOT NULL,
+    media_type ENUM('AUDIO', 'VIDEO', 'IMG') DEFAULT NULL,
+    media_file VARCHAR(255) DEFAULT NULL,
+    media_volume INT NOT NULL DEFAULT 100,
+    category_id INT NOT NULL,
+    answer_id INT DEFAULT NULL,
+    FOREIGN KEY (category_id) REFERENCES category (id),
+    FOREIGN KEY (answer_id) REFERENCES answer (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

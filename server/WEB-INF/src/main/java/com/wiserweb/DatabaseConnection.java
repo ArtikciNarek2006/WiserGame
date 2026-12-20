@@ -4,17 +4,27 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 
-public class DatabaseConnection{
-    protected static Connection initializeDatabase() throws SQLException, ClassNotFoundException {
-        String dbDriver = "com.mysql.cj.jdbc.Driver";
-        String dbURL = "jdbc:mysql://localhost:3306/";
-        String dbName = "wiserweb_db";
-		String get_params = "?useUnicode=true&characterEncoding=utf-8";
-        String dbUsername = "root";
-        String dbPassword = "";
+final class DatabaseConnection {
+    private DatabaseConnection() {}
 
-        Class.forName(dbDriver);
+    static Connection initializeDatabase() throws SQLException {
+        try {
+            Class.forName("com.mysql.cj.jdbc.Driver");
+        } catch (ClassNotFoundException e) {
+            throw new SQLException("MySQL Connector/J is missing from the web application", e);
+        }
 
-        return DriverManager.getConnection(dbURL + dbName + get_params, dbUsername, dbPassword);
+        return DriverManager.getConnection(
+                requiredSetting("WISER_DB_URL"),
+                requiredSetting("WISER_DB_USER"),
+                requiredSetting("WISER_DB_PASSWORD"));
+    }
+
+    private static String requiredSetting(String name) throws SQLException {
+        String value = System.getenv(name);
+        if (value == null || value.isBlank()) {
+            throw new SQLException("Missing environment variable " + name);
+        }
+        return value;
     }
 }

@@ -5,107 +5,55 @@ import main.java.com.table.Category;
 import main.java.com.table.Question;
 import main.java.com.util.JSON;
 
-import javax.servlet.ServletConfig;
-import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.io.PrintWriter;
 import java.sql.Connection;
+import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.Objects;
-
-/*
-* /getfromdb?tablename=category                     - return All Categories
-* /getfromdb?tablename=question                     - return All Questions
-* /getfromdb?tablename=question&category_id=4       - return All Questions with category_id = 4;
-* /getfromdb?tablename=answer                       - return All Answers
-* /getfromdb?tablename=answer&answer_id=1           - return All Answers with answer_id = 1
-* */
 
 @WebServlet("/getfromdb")
 public class GetFromDB extends HttpServlet {
-    Connection con;
-
     @Override
-    public void init(ServletConfig config) throws ServletException {
-        super.init(config);
-        try {
-            con = DatabaseConnection.initializeDatabase();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
-
-    @Override
-    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         resp.setContentType("application/json");
         resp.setCharacterEncoding("UTF-8");
-        PrintWriter pw = resp.getWriter();
-        String tableName = req.getParameter("tablename");
-        if (Objects.equals(tableName, "category")) {
-            getCategory(req, resp, pw);
-        } else if (Objects.equals(tableName, "question")) {
-            getQuestion(req, resp, pw);
-        } else if (Objects.equals(tableName, "answer")) {
-            getAnswer(req, resp, pw);
+        String table = req.getParameter("tablename");
+        if (table == null) {
+            resp.sendError(HttpServletResponse.SC_BAD_REQUEST, "Missing tablename");
+            return;
+        }
+
+        try (Connection connection = DatabaseConnection.initializeDatabase();
+             Statement statement = connection.createStatement()) {
+            Object[] rows;
+            switch (table) {
+                case "category":
+                    rows = Category.getAllFromDB(statement);
+                    break;
+                case "question":
+                    rows = Question.getAllFromDB(statement, optionalId(req, "category_id"));
+                    break;
+                case "answer":
+                    rows = Answer.getAllFromDB(statement, optionalId(req, "answer_id"));
+                    break;
+                default:
+                    resp.sendError(HttpServletResponse.SC_BAD_REQUEST, "Unknown tablename");
+                    return;
+            }
+            resp.getWriter().print(JSON.stringifyArray(rows));
+        } catch (NumberFormatException e) {
+            resp.sendError(HttpServletResponse.SC_BAD_REQUEST, "Expected an integer ID");
+        } catch (SQLException e) {
+            log("Could not read quiz data", e);
+            resp.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE, "Quiz database unavailable");
         }
     }
 
-    protected void getCategory(HttpServletRequest req, HttpServletResponse resp, PrintWriter pw) throws ServletException, IOException {
-        try {
-            Statement stmt = con.createStatement();
-            Category[] categories = Category.getAllFromDB(stmt);
-            pw.print(JSON.stringifyArray(categories));
-            stmt.close();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
-
-
-    protected void getQuestion(HttpServletRequest req, HttpServletResponse resp, PrintWriter pw) throws ServletException, IOException {
-        try {
-            Statement stmt = con.createStatement();
-            Question[] questions;
-            String category_id = req.getParameter("category_id");
-            if (category_id == null || category_id.isEmpty())
-                questions = Question.getAllFromDB(stmt);
-            else
-                questions = Question.getAllFromDB(stmt, Integer.parseInt(category_id));
-            pw.print(JSON.stringifyArray(questions));
-            stmt.close();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
-
-    protected void getAnswer(HttpServletRequest req, HttpServletResponse resp, PrintWriter pw) throws ServletException, IOException {
-        try {
-            Statement stmt = con.createStatement();
-            Answer[] answers;
-            String answer_id = req.getParameter("answer_id");
-            if (answer_id == null || answer_id.isEmpty())
-                answers = Answer.getAllFromDB(stmt);
-            else
-                answers = Answer.getAllFromDB(stmt, Integer.parseInt(answer_id));
-            pw.print(JSON.stringifyArray(answers));
-            stmt.close();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
-
-
-    @Override
-    public void destroy() {
-        super.destroy();
-        try {
-            con.close();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+    private static int optionalId(HttpServletRequest req, String parameter) {
+        String value = req.getParameter(parameter);
+        return value == null || value.isEmpty() ? -1 : Integer.parseInt(value);
     }
 }

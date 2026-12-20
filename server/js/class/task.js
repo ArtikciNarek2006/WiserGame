@@ -199,6 +199,7 @@ class Task {
     }
 
     show_answer() {
+        if (!this.questions[this.question_i]) return;
         this.stop();
         this.show_root_dom();
 
@@ -231,16 +232,9 @@ class Task {
      * @param {*} i question index;
      */
     setQuestions_i(i = 0) {
+        if (i >= this.questions.length || i < 0) return;
         this.stop();
-        if (i >= this.questions.length || i < 0) {
-            if (this.questions.length) {
-                // this.question_i = 0;
-            } else {
-                this.question_i = -1;
-            }
-        } else {
-            this.question_i = i;
-        }
+        this.question_i = i;
         this.load_current_answer();
         this.update_dom_data();
     }
@@ -250,7 +244,10 @@ class Task {
     }
 
     setQuestions(arr) {
+        this.stop();
         this.questions = arr;
+        this.question_i = -1;
+        this.answer = {};
         this.questions_showed_indexes = [];
         this.setQuestions_i(0);
     }
@@ -265,13 +262,13 @@ class Task {
     }
 
     load_current_answer() {
-        // check answer_id exists;
         this.answer = {};
-        if ((this.questions[this.question_i].answer_id != undefined)  && !isNaN(this.questions[this.question_i].answer_id)) {
+        const question = this.questions[this.question_i];
+        if (question.answer_id != null) {
             var callback = ((xmlhttp, resp) => {
-                this.setAnswer(JSON.parse(resp));
+                if (this.questions[this.question_i] === question) this.setAnswer(JSON.parse(resp));
             }).bind(this);
-            getJSON(callback, `/getfromdb?tablename=answer&answer_id=${this.questions[this.question_i].answer_id}`, "GET", true);
+            getJSON(callback, `/getfromdb?tablename=answer&answer_id=${question.answer_id}`, "GET", true);
         }
     }
 
@@ -295,7 +292,7 @@ class Task {
      * public: starts task;
      */
     start() {
-        if (!this.is_started) {
+        if (!this.is_started && this.questions[this.question_i]) {
             this.show_root_dom();
             this.update_dom_data();
             this.timer.start(this.question_duration);
