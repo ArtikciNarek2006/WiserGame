@@ -1,78 +1,78 @@
 # Wiser Game
 
-A classroom quiz system I built for two English lessons. The Java web app runs the quiz on the presentation computer, and the Android controller lets an operator update scores from a phone.
+Wiser Game is a classroom quiz system built for two English lessons. The presenter runs the quiz on a projected browser while a judge manages team scores from an Android phone.
+
+The judge refreshes the team list, adjusts points, and posts the totals to the server while the scoreboard is hidden. When the presenter opens the scoreboard, it fetches the new scores and animates the teams into rank order. To show another score change, hide the scoreboard, have the judge post the scores, and open it again.
 
 | Directory | Contents |
 | --- | --- |
-| [server/](server/) | Presentation UI, Java servlets, and the Tomcat image build |
-| [android/](android/) | Android Studio project for the scoreboard controller |
-| [db/](db/) | MySQL schema and synthetic classroom quiz |
+| [server/](server/) | Quiz presentation, scoreboard, and Java servlets |
+| [android/](android/README.md) | Android controller and judge workflow |
+| [db/](db/README.md) | MySQL schema, sample quiz, and data-editing guide |
 
-## Run the presentation
+## Start the demo
 
-With Docker and Docker Compose installed, run from the repository root:
+From the repository root, with Docker and Docker Compose installed:
 
 ```sh
-cp .env.example .env
-docker compose up --build
+test -f .env || cp .env.example .env
+docker compose up --build --wait
 ```
 
-Open [the quiz](http://localhost:8080/WiserWeb/). The Dockerfile selects Tomcat 9 and Java 17. Compose mounts `server/` read-only and builds `WiserWeb.war` when the app container starts. After editing the app, run `docker compose restart app` to pick up the changes.
+Open the [presenter view](http://127.0.0.1:8080/WiserWeb/). To start the demo with the optional database editor, use `docker compose --profile admin up --build --wait` and open [Adminer](http://127.0.0.1:8081/).
 
-The build uses `servlet-api.jar` from the running Tomcat image. Tomcat supplies the same API to the deployed WAR. [Tomcat class loading](https://tomcat.apache.org/tomcat-9.0-doc/class-loader-howto.html)
+Compose mounts `server/` read-only. Tomcat builds the WAR from that source when the app container starts, using Java 17 and Tomcat's Servlet API. After editing the server, run `docker compose restart app` to load the changes. MySQL initializes its database from `db/` when the volume is first created. Quiz data persists in that volume. Scores reset when the app restarts. [Tomcat class loading](https://tomcat.apache.org/tomcat-9.0-doc/class-loader-howto.html) · [MySQL image initialization](https://hub.docker.com/_/mysql)
 
-Compose mounts `db/` into the official MySQL 8.4 image's initialization directory. MySQL loads the schema and sample questions the first time it creates its data volume. The volume keeps database edits across restarts. Scores live in the running web app and reset when it restarts. [MySQL image initialization](https://hub.docker.com/_/mysql)
+## Presenter controls
 
-| Key | Presenter action |
+Click the browser page before using the shortcuts so it receives keyboard input.
+
+| Key | Action |
 | --- | --- |
-| Space | Start the question timer |
-| Enter | Reveal the answer |
-| Shift+N / Shift+B | Move to the next or previous question |
-| Numpad + | Toggle the scoreboard |
+| **Space** | Show the selected question and start its 10-second timer. The answer reveals automatically when time runs out. |
+| **Enter** | Reveal the selected answer immediately and stop the question timer. |
+| **Shift+P** | Stop the current question timer and pause question or answer media. This also cancels the timed answer reveal. |
+| **Shift+S** | Show or hide the question and answer panel. The timer keeps running if it was already started. |
+| **Shift+N** | Select the next question. Press Space to start it. |
+| **Shift+B** | Select the previous question. Press Space to start it. |
+| **Numpad +** | Open or close the scoreboard. Opening it fetches the latest scores and animates rank changes. |
+| **C** | Alternate scoreboard toggle in builds that include the `KeyC` binding. |
 
-To check the server from the host, request the questions and the current scoreboard with:
-
-```sh
-curl "http://localhost:8080/WiserWeb/getfromdb?tablename=question"
-curl "http://localhost:8080/WiserWeb/scoreboard"
-```
-
-## Connect the Android controller
-
-Open `android/` in Android Studio. The imported project targets Android API 34. The current controller appends port `8080` and `/WiserWeb/scoreboard` itself.
-
-- For a phone on the same classroom network, set `WISER_BIND_ADDRESS` in `.env` to the presentation computer's LAN IP, keep `WISER_PORT=8080`, then rerun `docker compose up --build`. In the controller replace the original address with the host and scheme, for example `http://192.168.1.10`. Use this LAN configuration on a trusted classroom network because the original controller protocol uses HTTP and the scoreboard accepts updates without a login.
-- For the Android Emulator on the same computer, enter `http://10.0.2.2` with the default Compose configuration.
-
-Tap **R** to load the teams, adjust the scores, then tap **P** to send them.
-
-## Edit quiz content
-
-Start the optional Adminer service with:
-
-```sh
-docker compose --profile admin up --build
-```
-
-Open [Adminer](http://127.0.0.1:8081/) on the presentation computer. Select **MySQL**, enter `db` as the server, and use `MYSQL_USER`, `MYSQL_PASSWORD`, and `MYSQL_DATABASE` from `.env`. Adminer opens on localhost. The database is reached on the Compose network.
-
-Edit `category`, `question`, and `answer` to customize the quiz. Reload the presentation after editing questions or answers. Restart the `app` service after changing the set of teams so it can reload the scoreboard categories. If you add media, put files in `server/res/`, use paths relative to that directory in the relevant `media_file` column, and restart the app service.
-
-Changing the SQL files affects new database volumes. Use Adminer or apply a migration for a volume with data you want to keep.
+The on-screen **next** button selects and starts the next question. **Show answer** performs the same action as Enter.
 
 ## Run the local classroom archive
 
-The optional `compose.classroom.yaml` overlay expects the original media in `local-data/v5/original/res/` and a MySQL-compatible classroom dump in `local-data/v5/init/`. The checkout ignores `local-data/` so the classroom data can be reviewed before publication. The overlay uses a separate database volume.
+The classroom overlay uses an independent database volume. It expects local media at `local-data/v5/original/res/` and a compatible SQL dump under `local-data/v5/init/`.
 
-Start the archived quiz alongside the demo with:
+Run it alongside the demo on separate ports:
 
 ```sh
 WISER_PORT=8180 ADMINER_PORT=8181 docker compose -p wisergame-classroom \
   -f compose.yaml -f compose.classroom.yaml --profile admin up --build --wait
 ```
 
-Open [the archived quiz](http://127.0.0.1:8180/WiserWeb/) or [its Adminer page](http://127.0.0.1:8181/).
+Open the [archived quiz](http://127.0.0.1:8180/WiserWeb/) or its [Adminer instance](http://127.0.0.1:8181/). The current Android controller expects the quiz on port **8080**. To use it with the archive, stop the demo and run the classroom command with `WISER_PORT=8080 ADMINER_PORT=8081`. For a physical phone, follow the [LAN setup in the Android guide](android/README.md#connect-to-the-presentation-computer).
+
+## Stop, remove, or reset the stack
+
+`stop` shuts down the services and keeps their containers. `down` removes the project's containers and network and keeps its database volume.
+
+| Stack | Stop and keep containers | Remove containers and keep database |
+| --- | --- | --- |
+| Demo | `docker compose --profile admin stop` | `docker compose --profile admin down` |
+| Classroom | `docker compose -p wisergame-classroom -f compose.yaml -f compose.classroom.yaml --profile admin stop` | `docker compose -p wisergame-classroom -f compose.yaml -f compose.classroom.yaml --profile admin down` |
+
+**Use the reset commands only when you intend to erase that stack's MySQL data.** This removes quiz edits saved in the volume. The next startup imports the selected SQL files again. [Backup and editing guide](db/README.md)
+
+```sh
+# Reset the default demo project.
+docker compose -p wisergame --profile admin down --volumes
+
+# Reset the separate classroom project.
+docker compose -p wisergame-classroom -f compose.yaml -f compose.classroom.yaml \
+  --profile admin down --volumes
+```
 
 ## Project history
 
-The original web and Android branches remain available as historical references. Development of both components and their shared Compose setup takes place on `main`.
+The original web and Android branches preserve the versions used during development. Both components now live under `main` and share the Compose setup.
